@@ -39,15 +39,21 @@ jobs:
       - name: Instalar dependencias de sistema
         timeout-minutes: 10
         run: |
-          # O mirror azure.archive.ubuntu.com do runner esta respondendo
-          # Ign: em cadeia e o install-deps nunca termina. O fallback para
-          # archive.ubuntu.com so acontece apos minutos de retry.
+          # O ubuntu.sources do runner aponta para mirror+file:/etc/apt/apt-mirrors.txt,
+          # entao trocar so o sources.list nao adianta: o mirror prioritario
+          # (azure.archive.ubuntu.com) fica no apt-mirrors.txt e trava downloads
+          # grandes. Reescreve os dois lugares para usar archive.ubuntu.com.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i -E 's|https?://azure\.archive\.ubuntu\.com/ubuntu/?|https://archive.ubuntu.com/ubuntu/|g' /etc/apt/apt-mirrors.txt
+          fi
           for f in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/*.list /etc/apt/sources.list; do
             if [ -f "$f" ]; then
-              sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' "$f"
+              sudo sed -i -E 's|https?://azure\.archive\.ubuntu\.com|https://archive.ubuntu.com|g' "$f"
             fi
           done
-          playwright install-deps
+          # O scraper so usa chromium; sem o argumento o install-deps instala
+          # tambem as dependencias de firefox/webkit (186 pacotes, ~191 MB).
+          playwright install-deps chromium
 
       - name: Rodar scraper
         timeout-minutes: 15
